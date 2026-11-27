@@ -1,5 +1,6 @@
+/** `IMPORTING`: an admin URL import is downloading the source (backend CLAUDE.md §9.9). */
 export type VideoLifecycleStatus =
-  'UPLOADING' | 'PROCESSING' | 'READY' | 'FAILED' | 'BLOCKED' | 'DELETING';
+  'UPLOADING' | 'IMPORTING' | 'PROCESSING' | 'READY' | 'FAILED' | 'BLOCKED' | 'DELETING';
 
 export function videoStatusTone(
   status: VideoLifecycleStatus | undefined,

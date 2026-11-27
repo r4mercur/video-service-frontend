@@ -2,7 +2,8 @@ import { Component, computed, input, output } from '@angular/core';
 import { FileSizePipe } from '@shared/pipes/file-size';
 import { etaSeconds } from '../upload-progress-math';
 
-export type UploadStep = 'transferring' | 'processing' | 'published' | 'failed';
+/** `importing`: a URL import's download on the server (backend CLAUDE.md §9.9). */
+export type UploadStep = 'transferring' | 'importing' | 'processing' | 'published' | 'failed';
 
 interface StepView {
   readonly title: string;
@@ -33,10 +34,48 @@ export class UploadProgress {
   readonly processingPercent = input<number | null>(null);
   readonly currentStep = input<string | null>(null);
 
+  /**
+   * `link`: the bytes come from a URL import on the server, not from this browser — no speed,
+   * no pause/cancel, and the first step reads "Downloaded" instead of "File transferred".
+   */
+  readonly source = input<'file' | 'link'>('file');
+
   readonly pauseToggle = output<void>();
   readonly cancelRequested = output<void>();
 
-  protected readonly isProcessing = computed(() => this.step() === 'processing');
+  /** Progress reported by the server (import download or transcode), not a local byte count. */
+  protected readonly isProcessing = computed(
+    () => this.step() === 'processing' || this.step() === 'importing',
+  );
+  protected readonly isImport = computed(() => this.source() === 'link');
+
+  protected readonly heading = computed(() => {
+    switch (this.step()) {
+      case 'transferring':
+        return 'Uploading 1 video';
+      case 'importing':
+        return $localize`Importing 1 video`;
+      default:
+        return this.fileName();
+    }
+  });
+
+  protected readonly barLabel = computed(() => {
+    switch (this.step()) {
+      case 'transferring':
+        return 'Uploading';
+      case 'importing':
+        return $localize`Importing`;
+      default:
+        return this.step();
+    }
+  });
+
+  protected readonly footerNote = computed(() =>
+    this.step() === 'importing'
+      ? (this.currentStep() ?? $localize`Downloading from the link…`)
+      : (this.currentStep() ?? 'Converting your video…'),
+  );
 
   protected readonly percent = computed(() => {
     if (this.isProcessing()) {
@@ -63,22 +102,30 @@ export class UploadProgress {
 
   protected readonly steps = computed<StepView[]>(() => {
     const current = this.step();
+    const firstStepRunning = current === 'transferring' || current === 'importing';
     return [
-      {
-        title: 'File transferred',
-        note: current === 'transferring' ? `${this.percent()}% — in progress` : 'Done',
-        state: current === 'transferring' ? 'active' : 'done',
-      },
+      this.isImport()
+        ? {
+            title: $localize`Downloaded from the link`,
+            note: current === 'importing' ? `${this.percent()}% — in progress` : $localize`Done`,
+            state: current === 'importing' ? 'active' : 'done',
+          }
+        : {
+            title: 'File transferred',
+            note: current === 'transferring' ? `${this.percent()}% — in progress` : 'Done',
+            state: current === 'transferring' ? 'active' : 'done',
+          },
       {
         title: 'Processing',
-        note:
-          current === 'transferring'
-            ? 'Waiting for the transfer'
-            : current === 'processing'
-              ? (this.currentStep() ?? 'Converting your video')
-              : current === 'failed'
-                ? 'Failed'
-                : 'Done',
+        note: firstStepRunning
+          ? this.isImport()
+            ? $localize`Waiting for the download`
+            : 'Waiting for the transfer'
+          : current === 'processing'
+            ? (this.currentStep() ?? 'Converting your video')
+            : current === 'failed'
+              ? 'Failed'
+              : 'Done',
         state:
           current === 'processing'
             ? 'active'

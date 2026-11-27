@@ -1,8 +1,20 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Tab, TabContent, TabList, TabPanel, Tabs } from '@angular/aria/tabs';
+import { NgTemplateOutlet } from '@angular/common';
+import { httpResource } from '@angular/common/http';
+import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '@core/auth/auth';
 import { isApiProblem } from '@core/http/api-problem';
 import { Subscription } from 'rxjs';
 import { DropZone } from './drop-zone/drop-zone';
+import {
+  ConfirmedImport,
+  IMPORT_SETTINGS_URL,
+  ImportApi,
+  ImportSettingsResponse,
+} from './import-api';
+import { ImportSessionStore, PendingImport } from './import-session-store';
+import { LinkImport } from './link-import/link-import';
 import { MetadataForm, UploadMetadata } from './metadata-form/metadata-form';
 import {
   PendingUploadSession,
@@ -20,7 +32,8 @@ import {
 import { bytesPerSecond, partByteSize } from './upload-progress-math';
 import { UploadProgress } from './upload-progress/upload-progress';
 
-type Stage = 'empty' | 'metadata' | 'uploading' | 'processing' | 'done' | 'error';
+/** `importing`: a URL import is downloading on the server (backend CLAUDE.md §9.9). */
+type Stage = 'empty' | 'metadata' | 'uploading' | 'importing' | 'processing' | 'done' | 'error';
 
 interface ActiveUpload {
   videoId: string;
@@ -38,13 +51,50 @@ const STATUS_POLL_INTERVAL_MS = 5000;
 
 @Component({
   selector: 'app-upload',
-  imports: [DropZone, MetadataForm, UploadProgress, RouterLink],
+  imports: [
+    DropZone,
+    LinkImport,
+    MetadataForm,
+    UploadProgress,
+    RouterLink,
+    NgTemplateOutlet,
+    Tabs,
+    TabList,
+    Tab,
+    TabPanel,
+    TabContent,
+  ],
   templateUrl: './upload.html',
   styleUrl: './upload.scss',
 })
 export class Upload {
   private readonly transport: UploadTransport = inject(PresignedUploadTransport);
   private readonly sessionStore = inject(UploadSessionStore);
+  private readonly auth = inject(AuthService);
+  private readonly importApi = inject(ImportApi);
+  private readonly importStore = inject(ImportSessionStore);
+
+  /**
+   * The backend's app.import.enabled is the only switch for URL imports - a flag in config.json
+   * would be part of the build and need a release to change (backend CLAUDE.md §9.9).
+   * Only asked for admins; everyone else never sees the option and the backend refuses anyway.
+   */
+  private readonly importSettings = httpResource<ImportSettingsResponse>(() =>
+    this.auth.isAdmin() ? IMPORT_SETTINGS_URL : undefined,
+  );
+  protected readonly canImport = computed(
+    () =>
+      this.auth.isAdmin() &&
+      this.importSettings.hasValue() &&
+      this.importSettings.value().enabled === true,
+  );
+  /** Selected source tab - a plain string because that is what Angular Aria's TabList binds. */
+  protected readonly source = signal<string | undefined>('file');
+  /** A checked link waiting for its metadata (between the link step and `start`). */
+  protected readonly pendingImport = signal<ConfirmedImport | null>(null);
+  /** Title of the import whose progress is shown - there is no File to take a name from. */
+  private readonly importTitle = signal<string | null>(null);
+  protected readonly progressSource = signal<'file' | 'link'>('file');
 
   private uploadState: ActiveUpload | null = null;
   private currentSubscription: Subscription | null = null;
@@ -78,6 +128,11 @@ export class Upload {
       this.sessionStore.clear();
     }
 
+    const pendingImport = this.importStore.load();
+    if (pendingImport) {
+      this.followImport(pendingImport.videoId, pendingImport.title);
+    }
+
     inject(DestroyRef).onDestroy(() => {
       this.currentSubscription?.unsubscribe();
       if (this.pollTimer !== null) {
@@ -87,7 +142,7 @@ export class Upload {
   }
 
   protected uploadFileName(): string {
-    return this.uploadState?.file.name ?? this.pendingFile()?.name ?? '';
+    return this.uploadState?.file.name ?? this.pendingFile()?.name ?? this.importTitle() ?? '';
   }
 
   protected uploadTotalBytes(): number {
@@ -120,7 +175,18 @@ export class Upload {
     this.stage.set('metadata');
   }
 
+  protected onLinkConfirmed(confirmed: ConfirmedImport): void {
+    this.pendingImport.set(confirmed);
+    this.metadataError.set(null);
+    this.stage.set('metadata');
+  }
+
   protected async onMetadataSubmitted(metadata: UploadMetadata): Promise<void> {
+    const link = this.pendingImport();
+    if (link) {
+      await this.startImport(link, metadata);
+      return;
+    }
     const file = this.pendingFile();
     if (!file) {
       return;
@@ -180,6 +246,60 @@ export class Upload {
     } finally {
       this.submittingMetadata.set(false);
     }
+  }
+
+  /**
+   * `POST /api/admin/imports`: the video exists from here on, the server downloads it. Like for
+   * uploads, a custom thumbnail goes up right after and its failure doesn't block anything.
+   */
+  private async startImport(link: ConfirmedImport, metadata: UploadMetadata): Promise<void> {
+    this.submittingMetadata.set(true);
+    this.metadataError.set(null);
+    this.thumbnailWarning.set(null);
+    try {
+      const videoId = await this.importApi.start({
+        sourceUrl: link.url,
+        title: metadata.title,
+        description: metadata.description,
+        categoryId: metadata.categoryId,
+        visibility: metadata.visibility,
+        rightsConfirmed: metadata.rightsConfirmed === true,
+      });
+      const pending: PendingImport = {
+        videoId,
+        title: metadata.title,
+        sourceUrl: link.url,
+        startedAt: new Date().toISOString(),
+      };
+      this.importStore.save(pending);
+
+      if (metadata.thumbnailFile) {
+        try {
+          await this.transport.setThumbnail(videoId, metadata.thumbnailFile);
+        } catch (error) {
+          this.thumbnailWarning.set(
+            $localize`Custom thumbnail couldn't be saved (${this.describeError(error)}:reason:) — using the auto-generated one instead.`,
+          );
+        }
+      }
+
+      this.pendingImport.set(null);
+      this.followImport(videoId, metadata.title);
+    } catch (error) {
+      this.metadataError.set(this.describeError(error));
+    } finally {
+      this.submittingMetadata.set(false);
+    }
+  }
+
+  /** Shows an import's progress - right after starting it, or after a reload (ImportSessionStore). */
+  private followImport(videoId: string, title: string): void {
+    this.importTitle.set(title);
+    this.progressSource.set('link');
+    this.processingPercent.set(0);
+    this.currentStep.set(null);
+    this.stage.set('importing');
+    this.startStatusPolling(videoId);
   }
 
   protected togglePause(): void {
@@ -315,7 +435,16 @@ export class Upload {
         this.processingPercent.set(response.progressPercent ?? 0);
         this.currentStep.set(response.currentStep ?? null);
 
+        // An import moves IMPORTING -> PROCESSING on its own; the progress restarts at 0 because
+        // the status now reports the transcode job instead of the download.
+        if (response.status === 'IMPORTING') {
+          this.stage.set('importing');
+        } else if (response.status === 'PROCESSING') {
+          this.stage.set('processing');
+        }
+
         if (response.status === 'READY') {
+          this.importStore.clear();
           this.stage.set('done');
           void this.transport.resolvePublishedSlug(videoId).then((slug) => {
             this.publishedSlug.set(slug);
@@ -323,11 +452,18 @@ export class Upload {
           return;
         }
         if (response.status === 'FAILED' || response.status === 'BLOCKED') {
+          this.importStore.clear();
           this.processingFailed.set(response.lastError ?? 'Processing failed.');
           this.stage.set('error');
           return;
         }
-      } catch {
+      } catch (error) {
+        // A remembered import whose video is gone (deleted in Studio meanwhile) - stop following it.
+        if (this.progressSource() === 'link' && isApiProblem(error) && error.status === 404) {
+          this.importStore.clear();
+          this.resetToEmpty();
+          return;
+        }
         // A network hiccup during polling is not a reason to stop — just try again.
       }
       this.pollTimer = setTimeout(() => void poll(), STATUS_POLL_INTERVAL_MS);
@@ -371,8 +507,15 @@ export class Upload {
   }
 
   private resetToEmpty(): void {
+    if (this.pollTimer !== null) {
+      clearTimeout(this.pollTimer);
+      this.pollTimer = null;
+    }
     this.uploadState = null;
     this.pendingFile.set(null);
+    this.pendingImport.set(null);
+    this.importTitle.set(null);
+    this.progressSource.set('file');
     this.loadedBytes.set(0);
     this.speedBytesPerSecond.set(0);
     this.paused.set(false);

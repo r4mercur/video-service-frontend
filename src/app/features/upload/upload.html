@@ -15,20 +15,57 @@
       <div class="upload__intro">
         <span class="upload__eyebrow">Upload</span>
         <h1 class="upload__heading">Add a video</h1>
-        <p class="upload__hint">
-          Drop a file here or choose one from your computer. MP4, MOV or WebM, up to 8 GB.
-        </p>
+        @if (canImport() && source() === 'link') {
+          <p class="upload__hint" i18n>
+            Paste a link instead of choosing a file — the server downloads the video and processes
+            it like an upload.
+          </p>
+        } @else {
+          <p class="upload__hint">
+            Drop a file here or choose one from your computer. MP4, MOV or WebM, up to 8 GB.
+          </p>
+        }
       </div>
 
-      @if (dropError(); as message) {
-        <p class="upload__error" role="alert">{{ message }}</p>
+      @if (canImport()) {
+        <div ngTabs class="upload__sources">
+          <div
+            ngTabList
+            class="upload__tabs"
+            aria-label="Video source"
+            i18n-aria-label
+            [(selectedTab)]="source"
+          >
+            <button ngTab value="file" type="button" class="upload__tab" i18n>From a file</button>
+            <button ngTab value="link" type="button" class="upload__tab" i18n>From a link</button>
+          </div>
+          <div ngTabPanel value="file" class="upload__panel">
+            <ng-template ngTabContent>
+              <ng-container [ngTemplateOutlet]="fileSource" />
+            </ng-template>
+          </div>
+          <!-- preserveContent: switching tabs must not throw away a link that was already checked. -->
+          <div ngTabPanel value="link" class="upload__panel" [preserveContent]="true">
+            <ng-template ngTabContent>
+              <app-link-import (confirmed)="onLinkConfirmed($event)" />
+            </ng-template>
+          </div>
+        </div>
+      } @else {
+        <ng-container [ngTemplateOutlet]="fileSource" />
       }
-
-      <app-drop-zone (fileSelected)="onFileSelected($event)" (rejected)="dropError.set($event)" />
     }
 
     @case ('metadata') {
-      @if (pendingFile(); as file) {
+      @if (pendingImport(); as link) {
+        <app-metadata-form
+          mode="import"
+          [fileName]="link.preview.title || link.url"
+          [initialTitle]="link.preview.title ?? ''"
+          [submitting]="submittingMetadata()"
+          (submitted)="onMetadataSubmitted($event)"
+        />
+      } @else if (pendingFile(); as file) {
         <app-metadata-form
           [fileName]="file.name"
           [submitting]="submittingMetadata()"
@@ -39,7 +76,11 @@
         <p class="upload__error" role="alert">{{ message }}</p>
       }
       <button type="button" class="upload__back" (click)="uploadAnother()">
-        Choose a different file
+        @if (pendingImport()) {
+          <ng-container i18n>Use a different link</ng-container>
+        } @else {
+          Choose a different file
+        }
       </button>
     }
 
@@ -58,13 +99,29 @@
       />
     }
 
+    @case ('importing') {
+      <app-upload-progress
+        source="link"
+        [fileName]="uploadFileName()"
+        [totalBytes]="0"
+        [loadedBytes]="0"
+        [processingPercent]="processingPercent()"
+        [currentStep]="currentStep()"
+        [thumbnailWarning]="thumbnailWarning()"
+        step="importing"
+      />
+      <a class="upload__back" routerLink="/studio" i18n>Open Studio</a>
+    }
+
     @case ('processing') {
       <app-upload-progress
+        [source]="progressSource()"
         [fileName]="uploadFileName()"
         [totalBytes]="uploadTotalBytes()"
         [loadedBytes]="uploadTotalBytes()"
         [processingPercent]="processingPercent()"
         [currentStep]="currentStep()"
+        [thumbnailWarning]="thumbnailWarning()"
         step="processing"
       />
     }
@@ -114,3 +171,10 @@
     }
   }
 </main>
+
+<ng-template #fileSource>
+  @if (dropError(); as message) {
+    <p class="upload__error" role="alert">{{ message }}</p>
+  }
+  <app-drop-zone (fileSelected)="onFileSelected($event)" (rejected)="dropError.set($event)" />
+</ng-template>

@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["start"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/categories": {
         parameters: {
             query?: never;
@@ -532,6 +548,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/imports/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["settings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["preview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -556,7 +604,7 @@ export interface components {
             /** @enum {string} */
             visibility?: "PUBLIC" | "PRIVATE";
             /** @enum {string} */
-            status?: "UPLOADING" | "PROCESSING" | "READY" | "FAILED" | "BLOCKED" | "DELETING";
+            status?: "UPLOADING" | "IMPORTING" | "PROCESSING" | "READY" | "FAILED" | "BLOCKED" | "DELETING";
             /** Format: date-time */
             publishedAt?: string;
             /** Format: date-time */
@@ -664,7 +712,7 @@ export interface components {
             videoSlug?: string;
             videoTitle?: string;
             /** @enum {string} */
-            videoStatus?: "UPLOADING" | "PROCESSING" | "READY" | "FAILED" | "BLOCKED" | "DELETING";
+            videoStatus?: "UPLOADING" | "IMPORTING" | "PROCESSING" | "READY" | "FAILED" | "BLOCKED" | "DELETING";
             reporterUsername?: string;
             reason?: string;
             detail?: string;
@@ -672,6 +720,20 @@ export interface components {
             status?: "OPEN" | "REVIEWED" | "DISMISSED";
             /** Format: date-time */
             createdAt?: string;
+        };
+        ImportVideoRequest: {
+            sourceUrl: string;
+            title: string;
+            description?: string;
+            /** Format: int64 */
+            categoryId: number;
+            /** @enum {string} */
+            visibility: "PUBLIC" | "PRIVATE";
+            rightsConfirmed?: boolean;
+        };
+        ImportVideoResponse: {
+            /** Format: uuid */
+            videoId?: string;
         };
         CreateCategoryRequest: {
             slug: string;
@@ -724,7 +786,7 @@ export interface components {
         };
         VideoStatusResponse: {
             /** @enum {string} */
-            status?: "UPLOADING" | "PROCESSING" | "READY" | "FAILED" | "BLOCKED" | "DELETING";
+            status?: "UPLOADING" | "IMPORTING" | "PROCESSING" | "READY" | "FAILED" | "BLOCKED" | "DELETING";
             /** @enum {string} */
             visibilityTarget?: "PUBLIC" | "PRIVATE";
             lastError?: string;
@@ -766,6 +828,20 @@ export interface components {
         CursorPageAdminReportDto: {
             items?: components["schemas"]["AdminReportDto"][];
             nextCursor?: string;
+        };
+        ImportSettingsResponse: {
+            enabled?: boolean;
+        };
+        ImportPreviewResponse: {
+            title?: string;
+            uploader?: string;
+            siteName?: string;
+            /** Format: int32 */
+            durationSeconds?: number;
+            /** Format: int64 */
+            estimatedSizeBytes?: number;
+            /** Format: int32 */
+            height?: number;
         };
     };
     responses: never;
@@ -1272,6 +1348,30 @@ export interface operations {
             };
         };
     };
+    start: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportVideoRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportVideoResponse"];
+                };
+            };
+        };
+    };
     listCategories: {
         parameters: {
             query?: never;
@@ -1655,6 +1755,48 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CursorPageAdminReportDto"];
+                };
+            };
+        };
+    };
+    settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportSettingsResponse"];
+                };
+            };
+        };
+    };
+    preview: {
+        parameters: {
+            query: {
+                url: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ImportPreviewResponse"];
                 };
             };
         };
