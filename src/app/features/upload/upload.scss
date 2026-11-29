@@ -167,3 +167,56 @@
     color: var(--color-danger-text);
   }
 }
+
+// "From a file / From a link" - admins only, while URL import is switched on (backend §9.9).
+// Angular Aria supplies the tab semantics and keyboard handling, the look is ours.
+.upload__sources {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.upload__tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--color-overlay-medium);
+  border: 1px solid var(--color-overlay-strong);
+}
+
+.upload__tab {
+  padding: 0.5rem 1.125rem;
+  border-radius: var(--radius-pill);
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: var(--text-base);
+  color: var(--color-text-secondary);
+
+  &:hover {
+    color: var(--color-text-primary);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--color-accent-soft);
+    color: var(--color-accent-text);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-accent-text);
+    outline-offset: 2px;
+  }
+}
+
+// Aria marks inactive panels inert but leaves hiding them to the styles; the link panel keeps
+// its content alive (preserveContent), so it has to be hidden explicitly.
+.upload__panel[inert] {
+  display: none;
+}
+
+.upload__panel:focus-visible {
+  outline: 2px solid var(--color-accent-text);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
+}

@@ -1,10 +1,18 @@
 <form class="metadata-form" (submit)="onSubmit($event)" novalidate>
   <div class="metadata-form__intro">
-    <span class="metadata-form__eyebrow">Upload</span>
-    <h1 class="metadata-form__heading">Add a few details</h1>
-    <p class="metadata-form__hint">
-      {{ fileName() }} — details are locked in before the upload starts.
-    </p>
+    @if (mode() === 'import') {
+      <span class="metadata-form__eyebrow" i18n>Import</span>
+      <h1 class="metadata-form__heading" i18n>Add a few details</h1>
+      <p class="metadata-form__hint" i18n>
+        {{ fileName() }} — details are locked in before the download starts.
+      </p>
+    } @else {
+      <span class="metadata-form__eyebrow">Upload</span>
+      <h1 class="metadata-form__heading">Add a few details</h1>
+      <p class="metadata-form__hint">
+        {{ fileName() }} — details are locked in before the upload starts.
+      </p>
+    }
   </div>
 
   <div class="metadata-form__grid">
@@ -80,7 +88,39 @@
     }
   </div>
 
-  <app-button type="submit" size="md" [disabled]="submitting()">
-    {{ submitting() ? 'Starting upload…' : 'Start upload' }}
-  </app-button>
+  @if (mode() === 'import') {
+    <div class="metadata-form__field">
+      <label class="metadata-form__rights">
+        <input
+          type="checkbox"
+          [checked]="rightsConfirmed()"
+          [attr.aria-invalid]="rightsError()"
+          aria-describedby="upload-rights-note"
+          (change)="onRightsChange($event)"
+        />
+        <span i18n>
+          I have checked that we are allowed to publish this video on the platform.
+        </span>
+      </label>
+      <span id="upload-rights-note" class="metadata-form__rights-note" i18n>
+        Imported videos count as published by the platform itself. The link is stored with the video
+        and in the audit log.
+      </span>
+      @if (rightsError()) {
+        <span class="metadata-form__error" i18n>Confirm the rights to import this video.</span>
+      }
+    </div>
+
+    <app-button type="submit" size="md" [disabled]="submitting()">
+      @if (submitting()) {
+        <ng-container i18n>Starting import…</ng-container>
+      } @else {
+        <ng-container i18n>Start import</ng-container>
+      }
+    </app-button>
+  } @else {
+    <app-button type="submit" size="md" [disabled]="submitting()">
+      {{ submitting() ? 'Starting upload…' : 'Start upload' }}
+    </app-button>
+  }
 </form>

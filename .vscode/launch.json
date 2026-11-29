@@ -10,11 +10,13 @@
       "url": "http://localhost:4200/"
     },
     {
-      "name": "ng test",
-      "type": "chrome",
+      // Unit tests run on Vitest in Node (jsdom), not in a browser - the Angular template's Karma
+      // entry (Chrome on :9876/debug.html) no longer applied. A JavaScript Debug Terminal attaches
+      // to the test workers, so breakpoints in *.spec.ts files work.
+      "name": "ng test (Vitest)",
+      "type": "node-terminal",
       "request": "launch",
-      "preLaunchTask": "npm: test",
-      "url": "http://localhost:9876/debug.html"
+      "command": "npm test"
     }
   ]
 }

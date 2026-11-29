@@ -1,12 +1,19 @@
 <div class="upload-progress">
   <div class="upload-progress__intro">
-    <span class="upload-progress__eyebrow">Upload</span>
-    <h1 class="upload-progress__heading">
-      {{ step() === 'transferring' ? 'Uploading 1 video' : fileName() }}
-    </h1>
+    @if (isImport()) {
+      <span class="upload-progress__eyebrow" i18n>Import</span>
+    } @else {
+      <span class="upload-progress__eyebrow">Upload</span>
+    }
+    <h1 class="upload-progress__heading">{{ heading() }}</h1>
     @if (step() === 'transferring') {
       <p class="upload-progress__hint">
         You can leave this page open — the upload keeps running until it finishes.
+      </p>
+    } @else if (isImport() && step() !== 'published') {
+      <p class="upload-progress__hint" i18n>
+        The server does the work — you can close this page. The video shows up in Studio either way,
+        and this page picks the progress up again when you come back.
       </p>
     }
   </div>
@@ -25,9 +32,11 @@
       </div>
       <div class="upload-progress__meta">
         <h2>{{ fileName() }}</h2>
-        <div class="upload-progress__meta-row">
-          <span>{{ totalBytes() | appFileSize }}</span>
-        </div>
+        @if (totalBytes() > 0) {
+          <div class="upload-progress__meta-row">
+            <span>{{ totalBytes() | appFileSize }}</span>
+          </div>
+        }
       </div>
       <div class="upload-progress__percent">
         <span class="upload-progress__percent-value">{{ percent() }}%</span>
@@ -44,14 +53,12 @@
     <div class="upload-progress__bar-row">
       <div class="upload-progress__bar" [attr.data-state]="step()">
         <div class="upload-progress__bar-fill" [style.width.%]="percent()"></div>
-        <span class="upload-progress__bar-label">
-          {{ step() === 'transferring' ? 'Uploading' : step() }}
-        </span>
+        <span class="upload-progress__bar-label">{{ barLabel() }}</span>
       </div>
       <div class="upload-progress__bar-footer">
         <span>
           @if (isProcessing()) {
-            {{ currentStep() ?? 'Converting your video…' }}
+            {{ footerNote() }}
           } @else if (paused()) {
             Paused
           } @else {

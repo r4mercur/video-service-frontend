@@ -1,0 +1,86 @@
+<div class="link-import">
+  <form class="link-import__form" (submit)="onCheck($event)" novalidate>
+    <label for="import-link" class="link-import__label" i18n>Link to the video</label>
+    <div class="link-import__row">
+      <input
+        id="import-link"
+        type="url"
+        inputmode="url"
+        autocomplete="off"
+        placeholder="https://…"
+        [formField]="linkForm.url"
+      />
+      <app-button type="submit" size="md" [disabled]="preview.isLoading()">
+        <ng-container i18n>Check link</ng-container>
+      </app-button>
+    </div>
+    @if (linkForm.url().touched() && linkForm.url().invalid()) {
+      <span class="link-import__error">{{ linkForm.url().errors()[0]?.message }}</span>
+    }
+    <p class="link-import__hint" i18n>
+      YouTube, Vimeo, direct video files and many more sites. One video at a time, up to 2 hours —
+      the server downloads it, you can close this page once the import has started.
+    </p>
+  </form>
+
+  @if (preview.isLoading()) {
+    <p class="link-import__state" role="status" i18n>Checking the link…</p>
+  } @else if (previewError(); as message) {
+    <p class="link-import__error link-import__error--block" role="alert">{{ message }}</p>
+  } @else if (previewValue(); as info) {
+    <section
+      class="link-import__preview"
+      [class.link-import__preview--stale]="stale()"
+      aria-labelledby="import-preview-title"
+    >
+      <span class="link-import__eyebrow" i18n>Ready to import</span>
+      <h2 id="import-preview-title" class="link-import__title">
+        @if (info.title) {
+          {{ info.title }}
+        } @else {
+          <ng-container i18n>Untitled video</ng-container>
+        }
+      </h2>
+      <dl class="link-import__facts">
+        @if (info.siteName) {
+          <div>
+            <dt i18n>Site</dt>
+            <dd>{{ info.siteName }}</dd>
+          </div>
+        }
+        @if (info.uploader) {
+          <div>
+            <dt i18n>Uploader</dt>
+            <dd>{{ info.uploader }}</dd>
+          </div>
+        }
+        @if (info.durationSeconds !== undefined && info.durationSeconds !== null) {
+          <div>
+            <dt i18n>Duration</dt>
+            <dd>{{ info.durationSeconds | appDuration }}</dd>
+          </div>
+        }
+        @if (info.height) {
+          <div>
+            <dt i18n>Quality</dt>
+            <dd>{{ info.height }}p</dd>
+          </div>
+        }
+        @if (info.estimatedSizeBytes) {
+          <div>
+            <dt i18n>Size</dt>
+            <dd i18n>about {{ info.estimatedSizeBytes | appFileSize }}</dd>
+          </div>
+        }
+      </dl>
+      @if (stale()) {
+        <p class="link-import__hint" i18n>
+          The link has changed since it was checked — check it again to continue.
+        </p>
+      }
+      <app-button type="button" size="md" [disabled]="stale()" (click)="onContinue()">
+        <ng-container i18n>Continue</ng-container>
+      </app-button>
+    </section>
+  }
+</div>

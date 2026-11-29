@@ -1,0 +1,127 @@
+.link-import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  font-family: var(--font-body);
+}
+
+.link-import__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.link-import__label {
+  font-weight: 500;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.link-import__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+
+  input {
+    flex: 1 1 16rem;
+    min-width: 0;
+    padding: 0.875rem 0.9375rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-overlay-medium);
+    border: 1px solid var(--color-overlay-strong);
+    font-family: var(--font-body);
+    font-size: var(--text-md);
+    color: var(--color-text-primary);
+
+    &:focus-visible {
+      outline: 2px solid var(--color-accent-text);
+      outline-offset: 2px;
+    }
+
+    &::placeholder {
+      color: var(--color-text-faint);
+    }
+  }
+}
+
+.link-import__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--color-text-secondary);
+}
+
+.link-import__state {
+  margin: 0;
+  font-size: var(--text-base);
+  color: var(--color-text-secondary);
+}
+
+.link-import__error {
+  font-size: var(--text-sm);
+  color: var(--color-danger-text);
+
+  &--block {
+    margin: 0;
+    font-size: var(--text-base);
+    overflow-wrap: anywhere;
+  }
+}
+
+.link-import__preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+
+  &--stale {
+    opacity: 0.7;
+  }
+}
+
+.link-import__eyebrow {
+  font-weight: 500;
+  font-size: var(--text-xs);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-link);
+}
+
+.link-import__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: var(--text-2xl);
+  color: var(--color-text-heading);
+  overflow-wrap: anywhere;
+}
+
+.link-import__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+
+  div {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+
+  dt {
+    font-size: var(--text-xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-text-faint);
+  }
+
+  dd {
+    margin: 0;
+    font-size: var(--text-base);
+    color: var(--color-text-primary);
+    overflow-wrap: anywhere;
+  }
+}

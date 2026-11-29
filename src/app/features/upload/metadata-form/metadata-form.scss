@@ -123,3 +123,33 @@
     outline-offset: 2px;
   }
 }
+
+// Import mode only (URL import, backend CLAUDE.md §9.9).
+.metadata-form__rights {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  cursor: pointer;
+
+  // Undo the text-field styling `.metadata-form__field input` gives every input.
+  .metadata-form__field & input[type='checkbox'] {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0.125rem 0 0;
+    padding: 0;
+    accent-color: var(--color-accent);
+  }
+
+  span {
+    font-weight: 400;
+    font-size: var(--text-base);
+    color: var(--color-text-primary);
+  }
+}
+
+.metadata-form__rights-note {
+  padding-left: calc(1.125rem + var(--space-3));
+  font-size: var(--text-sm);
+  color: var(--color-text-faint);
+}

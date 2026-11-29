@@ -26,6 +26,28 @@
             original tab. If this looks stuck, delete the video below and start a new upload.
           </p>
         }
+        @case ('IMPORTING') {
+          <div class="video-status-dialog__bar-row">
+            <div class="video-status-dialog__bar">
+              <div
+                class="video-status-dialog__bar-fill"
+                [style.width.%]="status.progressPercent ?? 0"
+              ></div>
+            </div>
+            <span class="video-status-dialog__percent">{{ status.progressPercent ?? 0 }}%</span>
+          </div>
+          <p class="video-status-dialog__step">
+            @if (status.currentStep; as step) {
+              {{ step }}
+            } @else {
+              <ng-container i18n>Waiting for the download to start</ng-container>
+            }
+          </p>
+          <p class="video-status-dialog__hint" i18n>
+            The server is downloading this video from its link. Processing starts automatically
+            afterwards.
+          </p>
+        }
         @case ('PROCESSING') {
           <div class="video-status-dialog__bar-row">
             <div class="video-status-dialog__bar">

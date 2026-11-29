@@ -29,6 +29,10 @@ The Spring Boot backend lives in a separate repository:
   progress, pause, resume and cancel are handled per part, and an interrupted session can be picked
   up again.
 - After the upload the wizard follows the transcoding status until the video is ready.
+- Admins can import a video from a link instead of a file (any site the backend's yt-dlp
+  supports): the backend checks the link and shows a preview, the download and processing run on
+  the server, and the page picks the progress up again after a reload. Only visible while the
+  backend has the feature switched on.
 
 **Managing**
 
@@ -129,7 +133,9 @@ deployed anywhere without a rebuild.
 Unit tests run on Vitest with jsdom and live next to the code they cover. The E2E tests in `e2e/`
 run against the real dev server in Chromium and WebKit; the backend has to be running, and only the
 presigned storage uploads are stubbed inside the tests. WebKit is not optional here — it is the
-only way to catch the differences between native HLS and hls.js.
+only way to catch the differences between native HLS and hls.js. The exception is
+`e2e/url-import.spec.ts`, which mocks the admin session and every import endpoint and therefore
+runs without the backend.
 
 ---
 
